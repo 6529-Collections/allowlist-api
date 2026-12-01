@@ -40,7 +40,6 @@ import { AccessTokenStrategy } from './auth/access.token.strategy';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AUTH_CONFIG, AuthConfig } from './auth/auth.config';
 import { Time } from '../time';
-import { AuthController } from './auth/auth.controller';
 import { TokenPoolModule } from '../token-pool/token-pool.module';
 import { TokenPoolDownloadService } from './token-pool-download/token-pool-download.service';
 import { TokenPoolDownloadController } from './token-pool-download/token-pool-download.controller';
@@ -111,7 +110,6 @@ import { AllowlistUniqueWalletsCalculationService } from './allowlist/allowlist-
     PhaseComponentController,
     PhaseComponentItemController,
     ResultController,
-    AuthController,
     // Placeholder for future controllers, please do not remove (auto-generated) - DO NOT REMOVE THIS LINE
   ],
 })
