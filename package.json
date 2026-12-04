@@ -39,7 +39,7 @@
     "sentry:sourcemaps": "yarn sentry:sourcemaps:inject && yarn sentry:sourcemaps:upload"
   },
   "dependencies": {
-    "@6529-collections/allowlist-lib": "0.0.136",
+    "@6529-collections/allowlist-lib": "0.0.138",
     "@aws-sdk/client-secrets-manager": "^3.334.0",
     "@aws-sdk/client-sns": "^3.335.0",
     "@codegenie/serverless-express": "^5.0.0",

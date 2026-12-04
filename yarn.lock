@@ -2,10 +2,10 @@
 # yarn lockfile v1
 
 
-"@6529-collections/allowlist-lib@0.0.136":
-  version "0.0.136"
-  resolved "https://registry.npmjs.org/@6529-collections/allowlist-lib/-/allowlist-lib-0.0.136.tgz#c88ed39284568b2248aac00fc7a065aabb6a15be"
-  integrity sha512-wrclyUsxaWMV4RFmAR6rjVmib316yxPyZ5TLYe1n2d77eqSf2+IaGegHN571KqR3KeygOqLoynU32J8Wy38kRw==
+"@6529-collections/allowlist-lib@0.0.138":
+  version "0.0.138"
+  resolved "https://registry.npmjs.org/@6529-collections/allowlist-lib/-/allowlist-lib-0.0.138.tgz#b4ba957843cf34886a338162a0f33f09aea91118"
+  integrity sha512-Kbqpqv4wuRIeb12BHtOyA1eE16/ovaHJZLpZrYeln7VQi5/MczKYkEc9cx3JXKbl/MWpbouA/nFaCP0xNX2VPQ==
   dependencies:
     axios "^1.20.0"
     csv "^6.3.1"
