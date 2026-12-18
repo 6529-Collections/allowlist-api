@@ -135,6 +135,6 @@
     "multer": "2.5.0",
     "passport-jwt/jsonwebtoken/jws": "3.2.3",
     "ts-node/diff": "4.0.4",
-    "ws": "8.23.3"
+    "ws": "8.23.4"
   }
 }
