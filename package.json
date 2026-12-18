@@ -56,7 +56,7 @@
     "@opentelemetry/core": "^2.11.0",
     "@opentelemetry/sdk-trace-base": "^2.11.0",
     "@sentry/aws-serverless": "^10.73.0",
-    "axios": "^1.6.2",
+    "axios": "^1.22.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "db-migrate": "^0.11.14",
@@ -123,16 +123,18 @@
   },
   "resolutions": {
     "@nestjs/cli/**/ajv-formats/ajv": "8.18.0",
-    "@types/supertest/@types/superagent/form-data": "4.0.6",
+    "form-data": "4.0.7",
+    "glob": "14.0.9",
     "jest/**/@babel/core": "7.29.6",
     "jest/**/browserslist": "4.28.9",
     "jest/**/cross-spawn": "7.1.2",
-    "jest/**/js-yaml": "3.15.2",
     "jest/**/jest-haste-map/anymatch/picomatch": "2.3.2",
+    "jest/**/js-yaml": "3.15.2",
     "lodash": "4.18.1",
+    "minimatch": "11.0.16",
     "multer": "2.5.0",
     "passport-jwt/jsonwebtoken/jws": "3.2.3",
     "ts-node/diff": "4.0.4",
-    "ws": "8.23.1"
+    "ws": "8.23.3"
   }
 }
