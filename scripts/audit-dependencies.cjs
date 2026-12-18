@@ -36,6 +36,7 @@ for (let attempt = 1; attempt <= 3; attempt += 1) {
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    break;
   } catch (error) {
     output = error.stdout;
     if (output && output.includes('"type":"auditSummary"')) {
