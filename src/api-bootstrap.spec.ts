@@ -16,7 +16,6 @@ import { PassportModule } from '@nestjs/passport';
 import { ApiProperty } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import { IsString, MinLength } from 'class-validator';
-import request from 'supertest';
 import { configureApiApplication } from './api-bootstrap';
 import { AccessTokenGuard } from './api/auth/access-token.guard';
 import { AccessTokenStrategy } from './api/auth/access.token.strategy';
@@ -87,6 +86,7 @@ class CompatibilityModule {}
 
 describe('Nest, Express, validation, Swagger, and auth compatibility', () => {
   let app: INestApplication;
+  let baseUrl: string;
   let jwtService: JwtService;
 
   beforeAll(async () => {
@@ -96,7 +96,8 @@ describe('Nest, Express, validation, Swagger, and auth compatibility', () => {
 
     app = testingModule.createNestApplication();
     configureApiApplication(app);
-    await app.init();
+    await app.listen(0, '127.0.0.1');
+    baseUrl = await app.getUrl();
     jwtService = app.get(JwtService);
   });
 
@@ -105,88 +106,121 @@ describe('Nest, Express, validation, Swagger, and auth compatibility', () => {
   });
 
   it('preserves DTO validation responses and successful body handling', async () => {
-    await request(app.getHttpServer())
-      .post('/compatibility/validate')
-      .send({ name: 'valid' })
-      .expect(201)
-      .expect({ name: 'valid' });
+    const validate = (name: string) =>
+      fetch(`${baseUrl}/compatibility/validate`, {
+        method: 'POST',
+        redirect: 'manual',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name }),
+      });
 
-    const response = await request(app.getHttpServer())
-      .post('/compatibility/validate')
-      .send({ name: '' })
-      .expect(400);
+    const valid = await validate('valid');
+    expect(valid.status).toBe(201);
+    expect(valid.headers.get('content-type')).toMatch(/^application\/json\b/i);
+    expect(await valid.json()).toStrictEqual({ name: 'valid' });
 
-    expect(response.body).toMatchObject({
+    const invalid = await validate('');
+    expect(invalid.status).toBe(400);
+    expect(invalid.headers.get('content-type')).toMatch(
+      /^application\/json\b/i,
+    );
+    const body = await invalid.json();
+    expect(body).toMatchObject({
       statusCode: 400,
       error: 'Bad Request',
     });
-    expect(response.body.message).toContain(
+    expect(body.message).toContain(
       'name must be longer than or equal to 2 characters',
     );
   });
 
   it('keeps Express 4-compatible array query parsing', async () => {
-    await request(app.getHttpServer())
-      .get('/compatibility/query?tag[]=one&tag[]=two')
-      .expect(200)
-      .expect({ tags: ['one', 'two'] });
+    const response = await fetch(
+      `${baseUrl}/compatibility/query?tag[]=one&tag[]=two`,
+      { redirect: 'manual' },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toMatch(
+      /^application\/json\b/i,
+    );
+    expect(await response.json()).toStrictEqual({ tags: ['one', 'two'] });
   });
 
   it('preserves Nest exception status codes and response shape', async () => {
-    await request(app.getHttpServer())
-      .get('/compatibility/error')
-      .expect(400)
-      .expect({
-        statusCode: 400,
-        message: 'Expected validation error',
-        error: 'Bad Request',
-      });
+    const response = await fetch(`${baseUrl}/compatibility/error`, {
+      redirect: 'manual',
+    });
+    expect(response.status).toBe(400);
+    expect(response.headers.get('content-type')).toMatch(
+      /^application\/json\b/i,
+    );
+    expect(await response.json()).toStrictEqual({
+      statusCode: 400,
+      message: 'Expected validation error',
+      error: 'Bad Request',
+    });
   });
 
   it('serves Swagger UI and an OpenAPI schema generated from decorators', async () => {
-    await request(app.getHttpServer())
-      .get('/api')
-      .expect(200)
-      .expect('content-type', /text\/html/);
+    const ui = await fetch(`${baseUrl}/api`, { redirect: 'manual' });
+    await ui.text();
+    expect(ui.status).toBe(200);
+    expect(ui.headers.get('content-type')).toMatch(/text\/html/);
 
-    const response = await request(app.getHttpServer())
-      .get('/api-json')
-      .expect(200);
-
-    expect(response.body.openapi).toBe('3.0.0');
-    expect(response.body.paths).toHaveProperty('/compatibility/validate');
-    expect(response.body.components.schemas).toHaveProperty(
+    const response = await fetch(`${baseUrl}/api-json`, { redirect: 'manual' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toMatch(
+      /^application\/json\b/i,
+    );
+    const document = await response.json();
+    expect(document.openapi).toBe('3.0.0');
+    expect(document.paths).toHaveProperty('/compatibility/validate');
+    expect(document.components.schemas).toHaveProperty(
       CompatibilityRequest.name,
     );
   });
 
   it('retains public-route bypass and JWT authentication behavior', async () => {
-    await request(app.getHttpServer()).get('/compatibility/query').expect(200);
-    await request(app.getHttpServer())
-      .get('/compatibility/protected')
-      .expect(401);
+    const query = await fetch(`${baseUrl}/compatibility/query`, {
+      redirect: 'manual',
+    });
+    await query.text();
+    expect(query.status).toBe(200);
+
+    const url = `${baseUrl}/compatibility/protected`;
+    const anonymous = await fetch(url, { redirect: 'manual' });
+    await anonymous.text();
+    expect(anonymous.status).toBe(401);
 
     const token = jwtService.sign({
       sub: '0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD',
     });
 
-    await request(app.getHttpServer())
-      .get('/compatibility/protected')
-      .set('authorization', `Bearer ${token}`)
-      .expect(200)
-      .expect({ wallet: '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd' });
+    const authenticated = await fetch(url, {
+      redirect: 'manual',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(authenticated.status).toBe(200);
+    expect(authenticated.headers.get('content-type')).toMatch(
+      /^application\/json\b/i,
+    );
+    expect(await authenticated.json()).toStrictEqual({
+      wallet: '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd',
+    });
   });
 
   it('continues to emit permissive CORS headers', async () => {
-    await request(app.getHttpServer())
-      .options('/compatibility/validate')
-      .set('origin', 'https://example.test')
-      .set('access-control-request-method', 'POST')
-      .expect(204)
-      .expect('access-control-allow-origin', '*')
-      .expect((response) => {
-        expect(response.headers).not.toHaveProperty('x-powered-by');
-      });
+    const response = await fetch(`${baseUrl}/compatibility/validate`, {
+      method: 'OPTIONS',
+      redirect: 'manual',
+      headers: {
+        origin: 'https://example.test',
+        'access-control-request-method': 'POST',
+      },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+    expect(response.headers.has('x-powered-by')).toBe(false);
   });
 
   it('serves API Gateway v1 events through the maintained Lambda adapter', async () => {

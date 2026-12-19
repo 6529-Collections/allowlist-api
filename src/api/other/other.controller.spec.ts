@@ -2,7 +2,6 @@ import { HttpService } from '@nestjs/axios';
 import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { jest } from '@jest/globals';
-import request from 'supertest';
 import {
   AlchemyApiClient,
   AlchemyJsonRpcProvider,
@@ -21,6 +20,7 @@ const CONTRACT = '0x1111111111111111111111111111111111111111';
 describe('EMMA collection metadata HTTP routes', () => {
   const axiosGet = jest.fn();
   let app: INestApplication;
+  let baseUrl: string;
 
   beforeAll(async () => {
     const client = new AlchemyApiClient(
@@ -40,7 +40,8 @@ describe('EMMA collection metadata HTTP routes', () => {
     }).compile();
     app = module.createNestApplication({ logger: false });
     configureApiApplication(app);
-    await app.init();
+    await app.listen(0, '127.0.0.1');
+    baseUrl = await app.getUrl();
   });
 
   beforeEach(() => {
@@ -57,36 +58,43 @@ describe('EMMA collection metadata HTTP routes', () => {
   });
 
   it('returns 404 for retired keyword search without contacting Alchemy', async () => {
-    await request(app.getHttpServer())
-      .post('/other/search-contract-metadata')
-      .send({ keyword: 'memes' })
-      .expect(404);
+    const response = await fetch(`${baseUrl}/other/search-contract-metadata`, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ keyword: 'memes' }),
+    });
+    await response.text();
+    expect(response.status).toBe(404);
 
     expect(axiosGet).not.toHaveBeenCalled();
   });
 
   it('removes keyword search from OpenAPI while preserving shared metadata schemas', async () => {
-    const response = await request(app.getHttpServer())
-      .get('/api-json')
-      .expect(200);
+    const response = await fetch(`${baseUrl}/api-json`, { redirect: 'manual' });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toMatch(
+      /^application\/json\b/i,
+    );
+    const document = await response.json();
 
-    expect(response.body.paths).not.toHaveProperty(
+    expect(document.paths).not.toHaveProperty(
       '/other/search-contract-metadata',
     );
-    expect(response.body.components.schemas).not.toHaveProperty(
+    expect(document.components.schemas).not.toHaveProperty(
       'SearchContractMetadataRequestApiModel',
     );
     const metadataSchema = {
       $ref: '#/components/schemas/SearchContractMetadataResponseApiModel',
     };
     expect(
-      response.body.paths['/other/contract-metadata/{contract}'].get.responses[
-        '200'
-      ].content['application/json'].schema,
+      document.paths['/other/contract-metadata/{contract}'].get.responses['200']
+        .content['application/json'].schema,
     ).toEqual(metadataSchema);
     expect(
-      response.body.paths['/other/memes-collections'].get.responses['200']
-        .content['application/json'].schema,
+      document.paths['/other/memes-collections'].get.responses['200'].content[
+        'application/json'
+      ].schema,
     ).toEqual({ type: 'array', items: metadataSchema });
   });
 
@@ -104,20 +112,27 @@ describe('EMMA collection metadata HTTP routes', () => {
       },
     });
 
-    await request(app.getHttpServer())
-      .get(`/other/contract-metadata/${CONTRACT}`)
-      .expect(200)
-      .expect({
-        id: CONTRACT,
-        address: CONTRACT,
-        name: 'Another collection',
-        tokenType: 'ERC721',
-        floorPrice: null,
-        imageUrl: 'https://example.com/collection.png',
-        description: 'Collection description',
-        allTimeVolume: null,
-        openseaVerified: true,
-      });
+    const response = await fetch(
+      `${baseUrl}/other/contract-metadata/${CONTRACT}`,
+      {
+        redirect: 'manual',
+      },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toMatch(
+      /^application\/json\b/i,
+    );
+    expect(await response.json()).toStrictEqual({
+      id: CONTRACT,
+      address: CONTRACT,
+      name: 'Another collection',
+      tokenType: 'ERC721',
+      floorPrice: null,
+      imageUrl: 'https://example.com/collection.png',
+      description: 'Collection description',
+      allTimeVolume: null,
+      openseaVerified: true,
+    });
 
     expect(axiosGet).toHaveBeenCalledTimes(1);
     expect(axiosGet).toHaveBeenCalledWith(
@@ -138,13 +153,18 @@ describe('EMMA collection metadata HTTP routes', () => {
         axiosGet.mockRejectedValue(new Error('provider unavailable'));
       }
 
-      const response = await request(app.getHttpServer())
-        .get('/other/memes-collections')
-        .expect(200);
+      const response = await fetch(`${baseUrl}/other/memes-collections`, {
+        redirect: 'manual',
+      });
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toMatch(
+        /^application\/json\b/i,
+      );
+      const collections = await response.json();
 
-      expect(response.body).toHaveLength(5);
+      expect(collections).toHaveLength(5);
       expect(
-        response.body.map((collection: { name: string; tokenType: string }) => [
+        collections.map((collection: { name: string; tokenType: string }) => [
           collection.name,
           collection.tokenType.toUpperCase(),
         ]),
@@ -155,7 +175,7 @@ describe('EMMA collection metadata HTTP routes', () => {
         ['6529 RAW', 'ERC721'],
         ['6529 Intern JPGs', 'ERC1155'],
       ]);
-      expect(response.body[4].id).toBe(
+      expect(collections[4].id).toBe(
         '0x495f947276749ce646f68ac8c248420045cb7b5e:opensea-6529internjpg',
       );
       expect(axiosGet).toHaveBeenCalledTimes(4);
