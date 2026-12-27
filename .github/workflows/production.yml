@@ -20,7 +20,7 @@ concurrency:
 env:
   AWS_REGION: us-east-1
   SENTRY_URL: ${{ vars.PROD_INTERNAL_SENTRY_ENABLED == 'true' && 'https://sentry.6529.io' || 'https://sentry.io' }}
-  SENTRY_DSN: ${{ secrets[vars.PROD_INTERNAL_SENTRY_ENABLED == 'true' && 'PROD_INTERNAL_SENTRY_DSN' || 'SENTRY_DSN'] }}
+  SENTRY_DSN: ${{ (vars.PROD_INTERNAL_SENTRY_ENABLED == 'true' && secrets.PROD_INTERNAL_SENTRY_DSN) || (vars.PROD_INTERNAL_SENTRY_ENABLED != 'true' && secrets.SENTRY_DSN) || '' }}
 
 
 jobs:
@@ -73,10 +73,13 @@ jobs:
         run: yarn lambda:package:verify
       - name: Upload Sentry source maps
         env:
-          SENTRY_AUTH_TOKEN: ${{ secrets[vars.PROD_INTERNAL_SENTRY_ENABLED == 'true' && 'PROD_INTERNAL_SENTRY_UPLOAD_TOKEN' || 'SENTRY_AUTH_TOKEN'] }}
+          SENTRY_AUTH_TOKEN: ${{ (vars.PROD_INTERNAL_SENTRY_ENABLED == 'true' && secrets.PROD_INTERNAL_SENTRY_UPLOAD_TOKEN) || (vars.PROD_INTERNAL_SENTRY_ENABLED != 'true' && secrets.SENTRY_AUTH_TOKEN) || '' }}
         run: |
           set -euo pipefail
-          test -n "$SENTRY_AUTH_TOKEN"
+          if [[ -z "$SENTRY_AUTH_TOKEN" ]]; then
+            echo "::error::Configure the source map upload credential for the selected Sentry service."
+            exit 1
+          fi
           yarn sentry:sourcemaps:upload
       - name: Validate production deploy role
         id: deploy-role
