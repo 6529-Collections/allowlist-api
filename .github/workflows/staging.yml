@@ -19,8 +19,8 @@ concurrency:
 
 env:
   AWS_REGION: eu-west-1
-  SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
-  SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+  SENTRY_URL: ${{ vars.STAGING_INTERNAL_SENTRY_ENABLED == 'true' && 'https://sentry.6529.io' || 'https://sentry.io' }}
+  SENTRY_DSN: ${{ secrets[vars.STAGING_INTERNAL_SENTRY_ENABLED == 'true' && 'STAGING_INTERNAL_SENTRY_DSN' || 'SENTRY_DSN'] }}
 
 
 jobs:
@@ -37,6 +37,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - name: Validate internal Sentry destination
+        if: env.SENTRY_URL == 'https://sentry.6529.io'
+        run: |
+          set -euo pipefail
+          if [[ ! "$SENTRY_DSN" =~ ^https://[a-zA-Z0-9]{16,64}@sentry\.6529\.io/[0-9]+$ ]]; then
+            echo "::error::The selected Sentry destination must be the internal HTTPS endpoint."
+            exit 1
+          fi
       - name: Set up Node.js
         uses: actions/setup-node@v6
         with:
@@ -63,7 +71,12 @@ jobs:
       - name: Verify Lambda artifact
         run: yarn lambda:package:verify
       - name: Upload Sentry source maps
-        run: yarn sentry:sourcemaps:upload
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets[vars.STAGING_INTERNAL_SENTRY_ENABLED == 'true' && 'STAGING_INTERNAL_SENTRY_UPLOAD_TOKEN' || 'SENTRY_AUTH_TOKEN'] }}
+        run: |
+          set -euo pipefail
+          test -n "$SENTRY_AUTH_TOKEN"
+          yarn sentry:sourcemaps:upload
       - name: Validate staging deploy role
         id: deploy-role
         env:
