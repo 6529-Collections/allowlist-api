@@ -3,6 +3,35 @@
 This repository holds the HTTP API for creating NFT allowlists. Agents and
 automated coding tools also follow [AGENTS.md](AGENTS.md).
 
+## Contributing inference
+
+Before you start, check the [help wanted
+issues](https://github.com/6529-Collections/allowlist-api/labels/help%20wanted). If you
+contribute from outside the team, claim an available issue with that label before
+preparing a pull request. Start with
+[`src/alchemy-api/alchemy-api.service.spec.ts`](src/alchemy-api/alchemy-api.service.spec.ts).
+
+### Check incomplete inventory results
+
+Use the mock provider to compare a successful empty result with an interrupted request.
+For a paginated call, add a successful first page to both cases. Write down what the
+caller knows about completeness in each case.
+
+If a distinction disappears, show the first step that loses it. Include the mock
+responses and the smallest focused assertion you can reproduce. Use fictional tokens and
+no live provider calls.
+
+You can give an AI agent this starting prompt.
+
+> Check whether the caller can tell an empty page from a failed request. Identify the
+> relevant source and one counterexample to try. Give me a plan, the expected result and
+> what remains unverified. Use only public material. Do not post, push or take any live
+> action.
+
+Check each suggestion yourself. Share one reproducible example with the revision you
+checked and what you ruled out. Combine duplicate findings before submitting a report.
+Use [SECURITY.md](SECURITY.md) for sensitive reports.
+
 ## Reporting a bug
 
 Report bugs, ideas and documentation problems as
